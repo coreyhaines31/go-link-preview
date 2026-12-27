@@ -21,6 +21,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ matrix.go-version }}
+          # There are no dependencies, so there is no go.sum and nothing to cache.
+          cache: false
 
       - name: Show version
         run: go version
