@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        go-version: ["1.24", "1.25", "1.26", "1.27"]
+    name: Go ${{ matrix.go-version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go-version }}
+          # There are no dependencies, so there is no go.sum and nothing to cache.
+          cache: false
+
+      - name: Show version
+        run: go version
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:" >&2
+            echo "$unformatted" >&2
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -race ./...
+
+      - name: Build
+        run: |
+          go build ./...
+          go build -o link-preview ./cmd/link-preview
+
+      - name: Smoke test the binary on local fixtures
+        run: |
+          ./link-preview fixtures/full.html
+          ./link-preview --json fixtures/full.html > report.json
+          grep -q '"og:title"' report.json
+          if ./link-preview fixtures/missing.html; then
+            echo "expected a non-zero exit for a missing file" >&2
+            exit 1
+          fi
